@@ -1,0 +1,898 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WAPB Weather Organisation</title>
+    <style>
+        * {
+            margin:0;
+            padding:0;
+            box-sizing:border-box;
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+        }
+        body {
+            background:#f2f5f9;
+            color:#111;
+        }
+        header {
+            background:#002b5c;
+            color:white;
+            padding:18px 24px;
+            display:flex;
+            align-items:center;
+            justify-content:space-between;
+            flex-wrap:wrap;
+            gap:12px;
+        }
+        .wapb-logo {
+            display:flex;
+            align-items:center;
+            gap:14px;
+        }
+        .logo-circle {
+            width:64px;
+            height:64px;
+            border-radius:50%;
+            background: conic-gradient(from 0deg, #0099ff, #22ddff, #ffdd33, #ff7722, #0099ff);
+            display:flex;
+            align-items:center;
+            justify-content:center;
+            box-shadow: 0 0 16px rgba(34, 221, 255, 0.6), inset 0 0 0 4px rgba(255,255,255,0.28);
+            position:relative;
+        }
+        .logo-circle::after{
+            content:"";
+            position:absolute;
+            width:52px;
+            height:52px;
+            border-radius:50%;
+            background:#002b5c;
+        }
+        .logo-text{
+            z-index:2;
+            color:#ffffff;
+            font-weight:900;
+            font-size:17px;
+            letter-spacing:1px;
+        }
+        .header-title h1{font-size:22px;}
+        .header-sub{opacity:0.85;font-size:14px;}
+        .header-controls{display:flex;gap:10px;flex-wrap:wrap;}
+        .header-controls button {
+            padding:9px 14px;border:none;border-radius:7px;cursor:pointer;font-weight:500;font-size:14px;
+        }
+        .btn-citizen {background:#28a745;color:white;}
+        .btn-admin-notice {background:#9b59b6;color:white;}
+        .btn-admin {background:#ff6b35;color:white;}
+        main {
+            max-width:1240px;margin:24px auto;padding:0 20px;
+        }
+        .view-panel {display:none;}
+        .view-panel.active {display:block;}
+        .password-modal-overlay{
+            position:fixed;inset:0;background:rgba(0,0,0,0.65);display:flex;align-items:center;justify-content:center;z-index:999;
+        }
+        .password-modal{background:white;padding:30px;border-radius:14px;width:min(92%,440px);}
+        .password-modal h3{margin-bottom:18px;color:#002b5c;}
+        .password-modal input{width:100%;padding:12px;font-size:16px;border:1px solid #ccc;border-radius:7px;margin-bottom:16px;}
+        .modal-buttons{display:flex;gap:12px;}
+        .modal-buttons button{flex:1;padding:11px;border:none;border-radius:7px;cursor:pointer;font-weight:500;font-size:15px;}
+        .btn-confirm{background:#002b5c;color:white;}
+        .btn-cancel{background:#cccccc;}
+        .error-text{color:#c0392b;margin-bottom:12px;font-size:14px;}
+        .citizen-view h2 {margin-bottom:18px;color:#002b5c;}
+        .wapb-subtitle{
+            font-size:18px;color:#002b5c;margin-bottom:12px;font-weight:bold;
+        }
+        .hko-subtitle{
+            font-size:18px;color:#194080;margin:24px 0 12px;font-weight:bold;
+        }
+        .empty-block {
+            background:#e8f4ff;border:2px solid #b8e0ff;padding:20px;border-radius:12px;text-align:center;font-size:19px;margin-bottom:16px;
+        }
+        .active-warnings-container {
+            display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:16px;margin-bottom:16px;
+        }
+        .warning-badge {
+            padding:20px;border-radius:12px;color:white;font-weight:600;font-size:16px;box-shadow:0 4px 10px rgba(0,0,0,0.1);
+        }
+        .special-notice-wrapper{
+            margin:10px 0 30px;
+            display:flex;
+            flex-direction:column;
+            gap:12px;
+        }
+        .special-notice-block{
+            background:#fff3cd;
+            border:2px solid #ffd98c;
+            border-radius:10px;
+            padding:16px;
+        }
+        .special-notice-block h4{
+            color:#b46b00;
+            margin-bottom:8px;
+        }
+        .signal-btn {
+            padding:14px;border:none;border-radius:10px;color:white;font-weight:500;cursor:pointer;text-align:left;transition:transform 0.15s ease;font-size:15px;
+        }
+        .signal-btn:hover {transform:scale(1.025);}
+        .signal-btn.active {outline:4px solid #000000;}
+        .empty-group-tip{
+            padding:10px;color:#666;font-style:italic;
+        }
+        .notice-textarea{
+            width:100%;
+            min-height:120px;
+            padding:14px;
+            font-size:16px;
+            border:1px solid #ccc;
+            border-radius:10px;
+            resize:vertical;
+            margin-bottom:14px;
+        }
+        .notice-item{
+            background:#fff3cd;
+            border:2px solid #ffd98c;
+            border-radius:10px;
+            padding:14px;
+            margin-bottom:10px;
+            display:flex;
+            justify-content:space-between;
+            align-items:flex-start;
+            gap:12px;
+        }
+        .notice-item-text{
+            flex-grow:1;
+        }
+        .notice-item-del{
+            background:#c0392b;
+            color:white;
+            border:none;
+            border-radius:6px;
+            padding:6px 10px;
+            cursor:pointer;
+            white-space:nowrap;
+        }
+        .notice-buttons button{
+            padding:10px 22px;
+            border:none;
+            border-radius:8px;
+            font-size:15px;
+            cursor:pointer;
+            margin-right:10px;
+        }
+        /* 橫額外框：黃色背景、不佔太多空間 */
+        .warning-banner {
+            background-color: #fff3cd;
+            border-bottom: 2px solid #ffeeba;
+            color: #856404;
+            padding: 10px 0;
+            overflow: hidden;
+            white-space: nowrap;
+            position: relative;
+            width: 100%;
+            font-family: sans-serif;
+            font-weight: bold;
+            box-sizing: border-box;
+        }
+        .warning-banner.hidden {
+            display: none;
+        }
+        /* 滾動動畫內容容器 */
+        .banner-content {
+            display: inline-block;
+            animation: marqueeAnimation 15s linear infinite;
+            padding-left: 100%;
+        }
+        .warning-icon {
+            margin-right: 8px;
+        }
+        /* 左右滾動動畫 */
+        @keyframes marqueeAnimation {
+            0% {
+                transform: translate(0, 0);
+            }
+            100% {
+                transform: translate(-100%, 0);
+            }
+        }
+        .add-notice{background:#27ae60;color:white;}
+        .clear-all-notice{background:#c0392b;color:white;}
+        .bg-yellow { background-color:#f1c40f; color:#111; }
+        .bg-red    { background-color:#e74c3c; }
+        .bg-black  { background-color:#666666;  }
+        .bg-white  { background-color:#ecf0f1; color:#111; border:1px solid #aaa; }
+        .bg-extreme{ background-color:#8e44ad; }
+        .bg-blue   { background-color:#2980b9; }
+        .bg-orange { background-color:#d35400; }
+        .bg-teal   { background-color:#16a085; }
+        .bg-grey   { background-color:#7f8c8d; }
+        .hidden{ display:none !important; }
+    </style>
+</head>
+<body>
+<header>
+    <div class="wapb-logo">
+        <div class="logo-circle">
+            <div class="logo-text">WAPB</div>
+        </div>
+        <div class="header-title">
+            <h1>WAPB Weather Organisation</h1>
+            <div class="header-sub">天氣警告訊息發布系統</div>
+        </div>
+    </div>
+    <div class="header-controls">
+        <button id="btnCitizen" class="btn-citizen">👤 公眾頁面</button>
+        <button id="btnAbout" class="btn-admin-notice">ℹ️ About Us</button>
+        <button id="btnAdminOpen" class="btn-admin">🔐 管理員控制台</button>
+    </div>
+</header>
+
+<div id="passwordModal" class="password-modal-overlay hidden">
+    <div class="password-modal">
+        <h3>管理員登入 Admin Login</h3>
+        <div id="passError" class="error-text hidden">密碼錯誤 Wrong password</div>
+        <!-- Username above password -->
+        <input id="userInput" type="text" placeholder="輸入使用者名稱 Enter your username">
+        <input id="passInput" type="password" placeholder="輸入管理員密碼 Password">
+        <div class="modal-buttons">
+            <button id="passCancel" class="btn-cancel">取消 Cancel</button>
+            <button id="passConfirm" class="btn-confirm">確認 Confirm</button>
+        </div>
+    </div>
+</div>
+
+<main>
+    <!-- 公眾頁面 -->
+    <div id="scrollingBanner" class="warning-banner hidden" aria-live="polite">
+        <div class="banner-content">
+            <span class="warning-icon">⚠️</span>
+            <span id="bannerText"></span>
+        </div>
+    </div>
+
+    <div id="citizenPanel" class="view-panel active">
+        <h2>📢 現行生效天氣警告</h2>
+        <br>
+       
+        <!-- WAPB 區域 -->
+        <div class="wapb-subtitle">WAPB 自訂訊號</div>
+        <div id="wapbWarningBox" class="active-warnings-container"></div>
+
+        <!-- HKO 區域 -->
+        <div class="hko-subtitle">HKO 香港天文台官方訊號</div>
+        <div id="hkoWarningBox" class="active-warnings-container"></div>
+    </div>
+
+    <!-- About Us 頁面 -->
+    <div id="aboutPanel" class="view-panel">
+        <h2>ℹ️ About Us</h2>
+        <p>A brief introduction to 1A WAPB.</p>
+        <p>Full name and staff</p>
+        <p>Full name: 天氣, 太空研究, 太陽學, 氣象學, 天體物理學, 颱風預報警告及研究局（簡稱 1A 氣象及天文局）Weather, Space Research, Solar Science, Meteorology, Astrophysics and Typhoon Prediction-Warning Bureau
+        <p>Commonly known as WAPB (WSRSSMAPTFWARPB).</p>
+       </br><p>Our Staff:<br>WAPB Master: RNK (1) (Ryan, Nexus, Karson)<br>Tie-breaker and Honorary Chairman: Jebsen Chung (2)<br>Secondary WAPB Vice Master: Ethan Lo (3)</p></br>This Website is made by care by the WAPB group and respective AI Support Tools. (Created on 11/8/2026) <br> Current version: V2.2.8
+
+    </div>
+
+    <!-- 訊號控制台 -->
+    <div id="adminPanel" class="view-panel">
+        <h2>🔧 管理員訊號控制台</h2>
+        <p id="signedInInfo" style="margin:8px 0 16px;color:#444;font-weight:600;">Currently signed in to: <span id="currentAdminName">None</span></p>
+        <p style="margin:16px 0;">搜尋訊號：<input id="signalSearch" style="padding:8px;width:320px;" placeholder="輸入關鍵字過濾"></p>
+        <button id="saveSignalBtn" class="btn-confirm" style="margin-bottom:18px;">💾 儲存並發布</button>
+
+        <!-- ADMIN: Global Banner control -->
+        <div id="adminWarningControlPanel" style="margin:18px 0; background:#fff; padding:12px; border-radius:8px; border:1px solid #ddd;">
+            <h3 style="margin-bottom:10px;">⚠️ 橫額警告（Banner）</h3>
+            <textarea id="adminWarningInput" class="notice-textarea" placeholder="在此輸入要發佈的橫額訊息 / Enter banner message to publish"></textarea>
+            <div class="notice-buttons" style="margin-top:6px;">
+                <button id="adminPublishBtn" class="btn-confirm">發布 Publish</button>
+                <button id="adminCancelBtn" class="btn-cancel">取消 Cancel</button>
+            </div>
+            <p style="margin-top:8px;color:#666;font-size:13px;">發布後會立刻顯示在公眾頁面橫額；取消會移除目前發布的橫額。</p>
+        </div>
+
+        <div class="wapb-subtitle">WAPB 自訂訊號區</div>
+        <div id="wapbSignalGrid" class="active-warnings-container"></div>
+        <div id="wapbEmptyTip" class="empty-group-tip hidden">無符合搜尋條件的WAPB訊號</div>
+
+        <div class="hko-subtitle">HKO 香港天文台官方訊號區</div>
+        <div id="hkoSignalGrid" class="active-warnings-container"></div>
+        <div id="hkoEmptyTip" class="empty-group-tip hidden">無符合搜尋條件的HKO訊號</div>
+    </div>
+</main>
+
+<script type="module">
+/*
+  Cleaned, single-file JavaScript:
+  - Firebase modular imports
+  - Firestore-backed global banner and current signals (real-time)
+  - LocalStorage fallback
+  - Cleaned & deduplicated functions
+*/
+
+// Firebase modular SDK imports
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+import {
+  getFirestore,
+  collection,
+  addDoc,
+  getDocs,
+  doc,
+  setDoc,
+  getDoc,
+  onSnapshot,
+  deleteDoc,
+  serverTimestamp
+} from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+
+// Firebase config (existing)
+const firebaseConfig = {
+  apiKey: "AIzaSyDugucKD9O6d0EA2_DU9Z7XcaADTcMrHuY",
+  authDomain: "wapb-5116a.firebaseapp.com",
+  projectId: "wapb-5116a",
+  storageBucket: "wapb-5116a.firebasestorage.app",
+  messagingSenderId: "501199729876",
+  appId: "1:501199729876:web:c89a9c325da07d0e7f7741",
+  measurementId: "G-C8129H2GP8"
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getFirestore(app);
+
+// ---------------- constants & state ----------------
+// Replaced single admin password with per-user credentials
+const ADMIN_USERS = {
+  "Ryan": "nck06102012",
+  "Nexus": "nexus222",
+  "Karson": "Karson@RNK",
+  "SML": "smldestroy",
+  "Jebsen": "jebsen444"
+};
+
+const STORAGE_KEY_ACTIVE_WAPB = "wapbActiveSignals";
+const STORAGE_KEY_ACTIVE_HKO = "hkoActiveSignals";
+const STORAGE_KEY_ADMIN_USER = "wapbSignedInAdmin";
+
+const BANNER_COLLECTION = "weather_warnings";
+const BANNER_DOC_ID = "global_banner";
+const CURRENT_SIGNALS_DOC_ID = "current_signals";
+const FREE_TEXT_COLLECTION = "weather_warnings_list";
+
+const bannerDocRef = doc(db, BANNER_COLLECTION, BANNER_DOC_ID);
+const currentSignalsDocRef = doc(db, BANNER_COLLECTION, CURRENT_SIGNALS_DOC_ID);
+const freeTextWarningsCol = collection(db, FREE_TEXT_COLLECTION);
+
+// signals arrays (kept from original)
+const wapbSignals = [
+  {name:"黃色酷熱天氣警告", cls:"bg-yellow"},
+  {name:"紅色酷熱天氣警告", cls:"bg-red"},
+  {name:"黑色酷熱天氣警告", cls:"bg-black"},
+  {name:"白色酷熱天氣警告", cls:"bg-white"},
+  {name:"極端酷熱天氣警告", cls:"bg-extreme"},
+  {name:"黃色寒冷天氣警告", cls:"bg-yellow"},
+  {name:"紅色寒冷天氣警告", cls:"bg-red"},
+  {name:"黑色寒冷天氣警告", cls:"bg-black"},
+  {name:"白色寒冷天氣警告", cls:"bg-white"},
+  {name:"極端寒冷天氣警告", cls:"bg-extreme"},
+  {name:"氣溫急升警示", cls:"bg-orange"},
+  {name:"氣溫急降警示", cls:"bg-blue"},
+  {name:"霜凍警告", cls:"bg-teal"},
+  {name:"黃色季候風風暴潮信號", cls:"bg-yellow"},
+  {name:"紅色季候風風暴潮信號", cls:"bg-red"},
+  {name:"黑色季候風風暴潮信號", cls:"bg-black"},
+  {name:"白色季候風風暴潮信號", cls:"bg-white"},
+  {name:"黃色熱帶氣旋風暴潮警告", cls:"bg-yellow"},
+  {name:"紅色熱帶氣旋風暴潮警告", cls:"bg-red"},
+  {name:"黑色熱帶氣旋風潮警告", cls:"bg-black"},
+  {name:"白色熱帶氣旋風潮警告", cls:"bg-white"},
+  {name:"港島微雨警告", cls:"bg-blue"},
+  {name:"港島強雨警告", cls:"bg-yellow"},
+  {name:"港島暴雨警告", cls:"bg-red"},
+  {name:"港島特大暴雨警告", cls:"bg-black"},
+  {name:"新界微雨警告", cls:"bg-blue"},
+  {name:"新界強雨警告", cls:"bg-yellow"},
+  {name:"新界暴雨警告", cls:"bg-red"},
+  {name:"新界特大暴雨警告", cls:"bg-black"},
+  {name:"九龍微雨警告", cls:"bg-blue"},
+  {name:"九龍強雨警告", cls:"bg-yellow"},
+  {name:"九龍暴雨警告", cls:"bg-red"},
+  {name:"九龍特大暴雨警告", cls:"bg-black"},
+  {name:"黃色乾燥警告", cls:"bg-yellow"},
+  {name:"紅色乾燥警告", cls:"bg-red"},
+  {name:"黑色乾燥警告", cls:"bg-black"},
+  {name:"白色乾燥警告", cls:"bg-white"},
+  {name:"極端乾燥警告", cls:"bg-extreme"},
+  {name:"黃色潮濕警告", cls:"bg-yellow"},
+  {name:"紅色潮濕警告", cls:"bg-red"},
+  {name:"黑色潮濕警告", cls:"bg-black"},
+  {name:"白色潮濕警告", cls:"bg-white"},
+  {name:"黃色太陽風暴警告", cls:"bg-yellow"},
+  {name:"紅色太陽風暴警告", cls:"bg-red"},
+  {name:"黑色太陽風暴警告", cls:"bg-black"},
+  {name:"白色太陽風暴警告", cls:"bg-white"},
+  {name:"地震警告", cls:"bg-orange"},
+  {name:"黃色 UV 警告", cls:"bg-yellow"},
+  {name:"紅色 UV 警告", cls:"bg-red"},
+  {name:"黑色 UV 警告", cls:"bg-black"},
+  {name:"黃色能見度警告", cls:"bg-yellow"},
+  {name:"紅色能見度警告", cls:"bg-red"},
+  {name:"黑色能見度警告", cls:"bg-black"},
+  {name:"白色能見度警告", cls:"bg-white"},
+  {name:"黃色空氣質素警告", cls:"bg-yellow"},
+  {name:"紅色空氣質素警告", cls:"bg-red"},
+  {name:"黑色空氣質素警告", cls:"bg-black"},
+  {name:"白色空氣質素警告", cls:"bg-white"},
+  {name:"局部地區大雨警告", cls:"bg-blue"},
+  {name:"黃色二氧化氮警告", cls:"bg-yellow"},
+  {name:"紅色二氧化氮警告", cls:"bg-red"},
+  {name:"黑色二氧化氮警告", cls:"bg-black"},
+  {name:"白色二氧化氮警告", cls:"bg-white"},
+  {name:"極端二氧化氮警告", cls:"bg-extreme"},
+  {name:"黃色火災危險訊號", cls:"bg-yellow"},
+  {name:"紅色火災危險訊號", cls:"bg-red"},
+  {name:"黃色二氧化硫警告", cls:"bg-yellow"},
+  {name:"紅色二氧化硫警告", cls:"bg-red"},
+  {name:"黑色二氧化硫警告", cls:"bg-black"},
+  {name:"白色二氧化硫警告", cls:"bg-white"},
+  {name:"極端二氧化硫警告", cls:"bg-extreme"},
+  {name:"黃色雷暴警告", cls:"bg-yellow"},
+  {name:"紅色雷暴警告", cls:"bg-red"},
+  {name:"黑色雷暴警告", cls:"bg-black"},
+  {name:"白色雷暴警告", cls:"bg-white"},
+  {name:"極端雷暴警告", cls:"bg-extreme"},
+  {name:"上學極端天氣警示", cls:"bg-extreme"},
+  {name:"放學極端天氣警示", cls:"bg-extreme"},
+  {name:"黃色惡劣天氣警告", cls:"bg-yellow"},
+  {name:"紅色惡劣天氣警告", cls:"bg-red"},
+  {name:"黑色惡劣天氣警告", cls:"bg-black"},
+  {name:"None", cls:"bg-white"}
+];
+
+const hkoSignals = [
+  {name:"一號熱帶氣旋警告信號", cls:"bg-blue"},
+  {name:"三號熱帶氣旋警告信號", cls:"bg-yellow"},
+  {name:"八號東北熱帶氣旋警告信號", cls:"bg-red"},
+  {name:"八號東南熱帶氣旋警告信號", cls:"bg-red"},
+  {name:"八號西北熱帶氣旋警告信號", cls:"bg-red"},
+  {name:"八號西南熱帶氣旋警告信號", cls:"bg-red"},
+  {name:"九號熱帶氣旋警告信號", cls:"bg-black"},
+  {name:"十號熱帶氣旋警告信號", cls:"bg-black"},
+  {name:"黃色暴雨警告", cls:"bg-yellow"},
+  {name:"紅色暴雨警告", cls:"bg-red"},
+  {name:"黑色暴雨警告", cls:"bg-black"},
+  {name:"黃色火災危險警告", cls:"bg-yellow"},
+  {name:"紅色火災危險警告", cls:"bg-red"},
+  {name:"寒冷天氣警告", cls:"bg-blue"},
+  {name:"酷熱天氣警告", cls:"bg-orange"},
+  {name:"霜凍警告", cls:"bg-teal"},
+  {name:"雷暴警告", cls:"bg-grey"},
+  {name:"None", cls:"bg-white"}
+];
+
+// ---------------- local state ----------------
+let activeWapb = new Set(JSON.parse(localStorage.getItem(STORAGE_KEY_ACTIVE_WAPB) || "[]"));
+let activeHko = new Set(JSON.parse(localStorage.getItem(STORAGE_KEY_ACTIVE_HKO) || "[]"));
+let stagedWapb = new Set(activeWapb);
+let stagedHko = new Set(activeHko);
+let specialNoticeList = JSON.parse(localStorage.getItem("wapbNoticeList") || "[]");
+
+// admin signed-in user
+let currentAdmin = localStorage.getItem(STORAGE_KEY_ADMIN_USER) || null;
+
+// ---------------- DOM helpers ----------------
+const $ = id => document.getElementById(id);
+
+const citizenPanel = $("citizenPanel");
+const aboutPanel = $("aboutPanel");
+const adminPanel = $("adminPanel");
+
+const wapbWarningBox = $("wapbWarningBox");
+const hkoWarningBox = $("hkoWarningBox");
+
+const wapbSignalGrid = $("wapbSignalGrid");
+const hkoSignalGrid = $("hkoSignalGrid");
+const wapbEmptyTip = $("wapbEmptyTip");
+const hkoEmptyTip = $("hkoEmptyTip");
+const signalSearch = $("signalSearch");
+
+const btnCitizen = $("btnCitizen");
+const btnAbout = $("btnAbout");
+const btnAdminOpen = $("btnAdminOpen");
+const saveSignalBtn = $("saveSignalBtn");
+
+const passwordModal = $("passwordModal");
+const passInput = $("passInput");
+const userInput = $("userInput");
+const passConfirm = $("passConfirm");
+const passCancel = $("passCancel");
+const passError = $("passError");
+
+const bannerEl = $("scrollingBanner");
+const bannerTextEl = $("bannerText");
+
+const adminWarningInput = $("adminWarningInput");
+const adminPublishBtn = $("adminPublishBtn");
+const adminCancelBtn = $("adminCancelBtn");
+
+const warningInput = $("warningInput");
+const warningPublishBtn = $("warningPublishBtn");
+
+const currentAdminNameEl = $("currentAdminName");
+
+// ---------------- utilities ----------------
+function escapeHtml(s){
+  return String(s).replace(/[&<>"']/g, (m) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+}
+
+// ---------------- rendering & storage ----------------
+function saveNoticeStorage(){
+  localStorage.setItem("wapbNoticeList", JSON.stringify(specialNoticeList));
+}
+function saveSignalStorage(){
+  localStorage.setItem(STORAGE_KEY_ACTIVE_WAPB, JSON.stringify([...activeWapb]));
+  localStorage.setItem(STORAGE_KEY_ACTIVE_HKO, JSON.stringify([...activeHko]));
+}
+
+function getFiltered(list, keyword){
+  if(!keyword || !keyword.trim()) return list;
+  const kw = keyword.trim();
+  return list.filter(item => item.name.includes(kw));
+}
+
+function renderAdminButtons(){
+  if (!wapbSignalGrid || !hkoSignalGrid) return;
+  const kw = signalSearch ? signalSearch.value : "";
+  const filteredWapb = getFiltered(wapbSignals, kw);
+  const filteredHko = getFiltered(hkoSignals, kw);
+
+  wapbSignalGrid.innerHTML = "";
+  if (wapbEmptyTip) wapbEmptyTip.classList.toggle("hidden", filteredWapb.length > 0);
+  filteredWapb.forEach(sig=>{
+    const btn = document.createElement("button");
+    btn.className = "signal-btn "+sig.cls;
+    if(stagedWapb.has(sig.name)) btn.classList.add("active");
+    btn.textContent = sig.name;
+    btn.onclick = ()=>{
+      stagedWapb.has(sig.name) ? stagedWapb.delete(sig.name) : stagedWapb.add(sig.name);
+      renderAdminButtons();
+    };
+    wapbSignalGrid.appendChild(btn);
+  });
+
+  hkoSignalGrid.innerHTML = "";
+  if (hkoEmptyTip) hkoEmptyTip.classList.toggle("hidden", filteredHko.length > 0);
+  filteredHko.forEach(sig=>{
+    const btn = document.createElement("button");
+    btn.className = "signal-btn "+sig.cls;
+    if(stagedHko.has(sig.name)) btn.classList.add("active");
+    btn.textContent = sig.name;
+    btn.onclick = ()=>{
+      stagedHko.has(sig.name) ? stagedHko.delete(sig.name) : stagedHko.add(sig.name);
+      renderAdminButtons();
+    };
+    hkoSignalGrid.appendChild(btn);
+  });
+}
+
+function renderCitizenWarnings(){
+  if (wapbWarningBox) wapbWarningBox.innerHTML = "";
+  if (hkoWarningBox) hkoWarningBox.innerHTML = "";
+
+  const activeWapbList = wapbSignals.filter(s=>activeWapb.has(s.name));
+  const activeHkoList = hkoSignals.filter(s=>activeHko.has(s.name));
+
+  activeWapbList.forEach(sig => {
+    if (!wapbWarningBox) return;
+    const div = document.createElement("div");
+    div.className = "warning-badge "+sig.cls;
+    div.innerText = sig.name;
+    wapbWarningBox.appendChild(div);
+  });
+
+  activeHkoList.forEach(sig => {
+    if (!hkoWarningBox) return;
+    const div = document.createElement("div");
+    div.className = "warning-badge "+sig.cls;
+    div.innerText = sig.name;
+    hkoWarningBox.appendChild(div);
+  });
+}
+
+function renderSignedInUser(){
+  if (!currentAdminNameEl) return;
+  currentAdminNameEl.textContent = currentAdmin ? currentAdmin : "None";
+}
+
+function setCurrentAdmin(name){
+  currentAdmin = name ? String(name) : null;
+  if (name) {
+    localStorage.setItem(STORAGE_KEY_ADMIN_USER, String(name));
+  } else {
+    localStorage.removeItem(STORAGE_KEY_ADMIN_USER);
+  }
+  renderSignedInUser();
+}
+
+function refreshAll(){
+  renderAdminButtons();
+  renderCitizenWarnings();
+  renderSignedInUser();
+}
+
+// ---------------- Banner (Firestore-backed) ----------------
+function showBanner(text){
+  if (!bannerEl || !bannerTextEl) return;
+  bannerTextEl.innerText = "警告⚠️ " + text;
+  bannerEl.classList.remove("hidden");
+}
+function hideBanner(){
+  if (!bannerEl) return;
+  bannerEl.classList.add("hidden");
+  if (bannerTextEl) bannerTextEl.innerText = "";
+}
+
+function initBannerRealtimeListener(){
+  try {
+    onSnapshot(bannerDocRef, (snap) => {
+      if (!snap.exists()) {
+        hideBanner();
+        return;
+      }
+      const data = snap.data();
+      const text = data?.text ?? "";
+      if (text && String(text).trim() !== "") {
+        showBanner(String(text));
+      } else {
+        hideBanner();
+      }
+    }, (err) => {
+      console.error("Banner onSnapshot error:", err);
+    });
+  } catch (e) {
+    console.error("initBannerRealtimeListener error:", e);
+  }
+}
+
+async function publishGlobalWarningFirestore(){
+  if (!adminWarningInput) {
+    alert("找不到輸入欄位 (adminWarningInput)。");
+    return;
+  }
+  const text = String(adminWarningInput.value || "").trim();
+  if (!text) {
+    alert("你並未輸入任何警告訊息！");
+    return;
+  }
+  try {
+    await setDoc(bannerDocRef, {
+      text,
+      time: serverTimestamp(),
+      author: currentAdmin || "admin"
+    });
+    adminWarningInput.value = "";
+    alert("警示 Banner 已成功發布並即時滾動顯示！");
+  } catch (e) {
+    console.error("publishGlobalWarningFirestore error:", e);
+    alert("發布失敗，請查看控制檯錯誤資訊。");
+  }
+}
+
+async function cancelGlobalWarningFirestore(){
+  const ok = confirm("確定要取消目前的橫額警告嗎？");
+  if (!ok) return;
+  try {
+    await deleteDoc(bannerDocRef);
+    alert("警示 Banner 已成功取消！");
+  } catch (e) {
+    console.error("cancelGlobalWarningFirestore error:", e);
+    alert("取消失敗，請查看控制檯錯誤資訊。");
+  }
+}
+
+// ---------------- Current signals (Firestore-backed) ----------------
+async function commitSavedSignals(){
+  activeWapb = new Set(stagedWapb);
+  activeHko = new Set(stagedHko);
+  saveSignalStorage();
+  refreshAll();
+
+  try {
+    await setDoc(currentSignalsDocRef, {
+      wapb: Array.from(activeWapb),
+      hko: Array.from(activeHko),
+      time: serverTimestamp(),
+      author: currentAdmin || "admin"
+    });
+    console.log("current signals saved to Firestore");
+  } catch (e) {
+    console.error("commitSavedSignals setDoc error:", e);
+  }
+
+  alert("已儲存！公眾頁面已更新。");
+  if (adminPanel) adminPanel.classList.remove("active");
+  if (citizenPanel) citizenPanel.classList.add("active");
+}
+
+function initCurrentSignalsRealtimeListener(){
+  try {
+    onSnapshot(currentSignalsDocRef, (snap) => {
+      if (!snap.exists()) return;
+      const data = snap.data();
+      if (!data) return;
+      const wapb = Array.isArray(data.wapb) ? data.wapb : [];
+      const hko = Array.isArray(data.hko) ? data.hko : [];
+      activeWapb = new Set(wapb);
+      activeHko = new Set(hko);
+      stagedWapb = new Set(activeWapb);
+      stagedHko = new Set(activeHko);
+      saveSignalStorage();
+      refreshAll();
+    }, (err) => {
+      console.error("current signals onSnapshot error:", err);
+    });
+  } catch (e) {
+    console.error("initCurrentSignalsRealtimeListener error:", e);
+  }
+}
+
+async function loadCurrentSignalsOnce(){
+  try {
+    const snap = await getDoc(currentSignalsDocRef);
+    if (!snap.exists()) return;
+    const data = snap.data();
+    const wapb = Array.isArray(data?.wapb) ? data.wapb : [];
+    const hko = Array.isArray(data?.hko) ? data.hko : [];
+    activeWapb = new Set(wapb);
+    activeHko = new Set(hko);
+    stagedWapb = new Set(activeWapb);
+    stagedHko = new Set(activeHko);
+    saveSignalStorage();
+    refreshAll();
+  } catch (e) {
+    console.error("loadCurrentSignalsOnce error:", e);
+  }
+}
+
+// ---------------- Free-text warnings list (optional) ----------------
+async function publishFreeTextWarning(){
+  if (!warningInput) return;
+  const text = String(warningInput.value || "").trim();
+  if (!text) { alert("Please type a warning first!"); return; }
+  try {
+    await addDoc(freeTextWarningsCol, {
+      text,
+      time: serverTimestamp(),
+      author: currentAdmin || "admin"
+    });
+    alert("Warning published successfully!");
+    warningInput.value = "";
+    await loadFreeTextWarnings();
+  } catch (e) {
+    console.error("publishFreeTextWarning error:", e);
+    alert("發布失敗，請查看控制檯錯誤資訊。");
+  }
+}
+
+// ---------------- Admin modal & login ----------------
+function openPasswordAdmin(){
+  if (!passwordModal || !passInput || !passError || !userInput) return;
+  passwordModal.classList.remove("hidden");
+  passInput.value = "";
+  userInput.value = "";
+  passError.classList.add("hidden");
+  if (passConfirm) passConfirm.onclick = loginAdmin;
+}
+if (passCancel) passCancel.onclick = ()=> passwordModal.classList.add("hidden");
+
+function showPassError(msg){
+  if (!passError) return;
+  passError.classList.remove("hidden");
+  passError.textContent = String(msg || "密碼錯誤！");
+}
+
+function loginAdmin(){
+  if (!userInput || !passInput) return;
+  const username = String(userInput.value || "").trim();
+  const pass = String(passInput.value || "");
+  if (!username) {
+    showPassError("請輸入使用者名稱！");
+    return;
+  }
+  if (!Object.prototype.hasOwnProperty.call(ADMIN_USERS, username)) {
+    showPassError("使用者不存在。");
+    return;
+  }
+  const expected = ADMIN_USERS[username];
+  if (expected === pass) {
+    // success
+    setCurrentAdmin(username);
+    if (passwordModal) passwordModal.classList.add("hidden");
+    if (citizenPanel) citizenPanel.classList.remove("active");
+    if (adminPanel) adminPanel.classList.add("active");
+    renderAdminButtons();
+    passInput.value = "";
+    userInput.value = "";
+    if (passError) passError.classList.add("hidden");
+  } else {
+    showPassError("密碼錯誤！");
+  }
+}
+
+function loginNotice(){
+  // used when clicking "警示發出" to go directly to admin panel (works like loginAdmin)
+  if (!userInput || !passInput) return;
+  const username = String(userInput.value || "").trim();
+  const pass = String(passInput.value || "");
+  if (!username) {
+    showPassError("請輸入使用者名稱！");
+    return;
+  }
+  if (!Object.prototype.hasOwnProperty.call(ADMIN_USERS, username)) {
+    showPassError("使用者不存在。");
+    return;
+  }
+  const expected = ADMIN_USERS[username];
+  if (expected === pass) {
+    // success
+    setCurrentAdmin(username);
+    if (passwordModal) passwordModal.classList.add("hidden");
+    if (adminPanel) adminPanel.classList.add("active");
+    if (citizenPanel) citizenPanel.classList.remove("active");
+    passInput.value = "";
+    userInput.value = "";
+    if (passError) passError.classList.add("hidden");
+    renderAdminButtons();
+  } else {
+    showPassError("密碼錯誤。");
+  }
+}
+
+// ---------------- attach listeners & init ----------------
+function attachUiListeners(){
+  if (btnCitizen) btnCitizen.onclick = ()=>{
+    if (citizenPanel) citizenPanel.classList.add("active");
+    if (aboutPanel) aboutPanel.classList.remove("active");
+    if (adminPanel) adminPanel.classList.remove("active");
+  };
+  if (btnAbout) btnAbout.onclick = ()=>{
+    if (citizenPanel) citizenPanel.classList.remove("active");
+    if (aboutPanel) aboutPanel.classList.add("active");
+    if (adminPanel) adminPanel.classList.remove("active");
+  };
+  if (btnAdminOpen) btnAdminOpen.onclick = openPasswordAdmin;
+
+  if (userInput) userInput.addEventListener("keydown", e=>{ if (e.key === "Enter" && passConfirm) passConfirm.click(); });
+  if (passInput) passInput.addEventListener("keydown", e=>{ if (e.key === "Enter" && passConfirm) passConfirm.click(); });
+
+  if (adminPublishBtn) adminPublishBtn.addEventListener("click", publishGlobalWarningFirestore);
+  if (adminCancelBtn) adminCancelBtn.addEventListener("click", cancelGlobalWarningFirestore);
+
+  if (saveSignalBtn) saveSignalBtn.addEventListener("click", commitSavedSignals);
+  if (signalSearch) signalSearch.addEventListener("input", renderAdminButtons);
+
+  if (warningPublishBtn) warningPublishBtn.addEventListener("click", publishFreeTextWarning);
+}
+
+async function initApp(){
+  attachUiListeners();
+  initBannerRealtimeListener();
+  initCurrentSignalsRealtimeListener();
+  await loadCurrentSignalsOnce();
+   refreshAll();
+  console.log("App initialized");
+  // Expose functions for compatibility
+  window.publishGlobalWarning = publishGlobalWarningFirestore;
+  window.cancelGlobalWarning = cancelGlobalWarningFirestore;
+  window.commitSavedSignals = commitSavedSignals;
+  window.publishWarning = publishFreeTextWarning;
+  }
+
+window.addEventListener("DOMContentLoaded", () => {
+  initApp().catch(err => console.error("App init error:", err));
+});
+</script>
+</body>
+</html>
